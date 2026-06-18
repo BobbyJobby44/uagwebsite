@@ -5,7 +5,7 @@ const { v4: uuidv4 } = require('uuid');
 const { run, get } = require('../db');
 
 const router = express.Router();
-const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-key-change-in-production';
+const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-key-change-in-production-12345';
 
 // Register
 router.post('/register', async (req, res) => {
