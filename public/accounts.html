@@ -1,0 +1,93 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Accounts</title>
+    <link rel="stylesheet" href="/style.css">
+  </head>
+  <body>
+    <h1>Companies & Accounts</h1>
+    <div id="create-company">
+      <input id="company-name" placeholder="Company name">
+      <button id="create-company-btn">Create Company</button>
+    </div>
+    <div id="companies"></div>
+
+    <script>
+    async function fetchCompanies(){
+      const res = await fetch('/api/companies');
+      const companies = await res.json();
+      const el = document.getElementById('companies');
+      el.innerHTML = '';
+      for (const c of companies) {
+        const div = document.createElement('div');
+        div.innerHTML = `<strong>${c.name}</strong> <button data-id="${c.id}" class="new-account">New Account</button> <div class="accounts" id="acc-${c.id}"></div>`;
+        el.appendChild(div);
+        // load accounts for company
+        const accRes = await fetch(`/api/companies/${c.id}/accounts`);
+        const accounts = await accRes.json();
+        const accEl = document.getElementById(`acc-${c.id}`);
+        accounts.forEach(a => {
+          const aDiv = document.createElement('div');
+          aDiv.innerHTML = `<div><em>${a.name}</em> - Balance: ${a.balance} <button data-id="${a.id}" class="view-account">View</button> <button data-id="${a.id}" data-company="${c.id}" class="create-sub">New Subaccount</button></div><div id="sub-${a.id}"></div>`;
+          accEl.appendChild(aDiv);
+          // render subaccounts
+          const subContainer = document.getElementById(`sub-${a.id}`);
+          a.subaccounts.forEach(s => {
+            const sDiv = document.createElement('div');
+            sDiv.innerHTML = `&nbsp;&nbsp;${s.name} - ${s.balance} <button data-acc="${a.id}" data-sub="${s.id}" class="deposit">Deposit</button> <button data-acc="${a.id}" data-sub="${s.id}" class="withdraw">Withdraw</button>`;
+            subContainer.appendChild(sDiv);
+          });
+        });
+      }
+    }
+
+    document.getElementById('create-company-btn').addEventListener('click', async ()=>{
+      const name = document.getElementById('company-name').value;
+      await fetch('/api/companies',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name})});
+      fetchCompanies();
+    });
+
+    document.addEventListener('click', async (e)=>{
+      if (e.target.classList.contains('new-account')){
+        const companyId = e.target.dataset.id;
+        const name = prompt('Account name');
+        if (!name) return;
+        await fetch(`/api/companies/${companyId}/accounts`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name})});
+        fetchCompanies();
+      }
+
+      if (e.target.classList.contains('create-sub')){
+        const accountId = e.target.dataset.id || e.target.dataset.company;
+        const name = prompt('Subaccount name');
+        if (!name) return;
+        // find account id from surrounding element
+        const accId = e.target.dataset.id || e.target.getAttribute('data-company');
+        // better to fetch nearest account id
+        const realAccId = e.target.dataset.id || e.target.parentElement.querySelector('.view-account')?.dataset.id || accountId;
+        await fetch(`/api/accounts/${realAccId}/subaccounts`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name})});
+        fetchCompanies();
+      }
+
+      if (e.target.classList.contains('deposit') || e.target.classList.contains('withdraw')){
+        const accountId = e.target.getAttribute('data-acc');
+        const subId = e.target.getAttribute('data-sub');
+        const amount = prompt('Amount');
+        if (!amount) return;
+        const url = e.target.classList.contains('deposit') ? '/api/banking/deposit' : '/api/banking/withdraw';
+        await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({accountId, subaccountId: subId, amount})});
+        fetchCompanies();
+      }
+
+      if (e.target.classList.contains('view-account')){
+        const accountId = e.target.dataset.id;
+        const res = await fetch(`/api/accounts/${accountId}`);
+        const acc = await res.json();
+        alert(`Account: ${acc.name}\nBalance: ${acc.balance}\nSubaccounts: ${acc.subaccounts.map(s=>s.name+':'+s.balance).join(', ')}`);
+      }
+    });
+
+    fetchCompanies();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,71 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Plots</title>
+    <link rel="stylesheet" href="/style.css">
+  </head>
+  <body>
+    <h1>Plots</h1>
+    <div id="plots"></div>
+
+    <script>
+    async function loadPlots(){
+      const res = await fetch('/api/plots');
+      const data = await res.json();
+      const el = document.getElementById('plots');
+      el.innerHTML = '';
+      for (const p of data){
+        const d = document.createElement('div');
+        d.innerHTML = `<strong>${p.name}</strong> (area: ${p.area}) - <button data-id="${p.id}" class="value">Value</button> <select id="owner-select-${p.id}"><option value="">Select owner...</option></select> <button data-id="${p.id}" class="assign">Assign</button>`;
+        el.appendChild(d);
+        // populate owner dropdown
+        populateOwners(`owner-select-${p.id}`);
+      }
+    }
+
+    async function populateOwners(selectId){
+      const sel = document.getElementById(selectId);
+      if (!sel) return;
+      sel.innerHTML = '<option value="">Select owner...</option>';
+      const comps = await (await fetch('/api/companies')).json();
+      for (const c of comps){
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.text = `Company: ${c.name}`;
+        sel.appendChild(opt);
+        // load accounts for company
+        const accounts = await (await fetch(`/api/companies/${c.id}/accounts`)).json();
+        for (const a of accounts){
+          const optA = document.createElement('option');
+          optA.value = a.id;
+          optA.text = `Account: ${a.name}`;
+          sel.appendChild(optA);
+        }
+      }
+    }
+
+    document.addEventListener('click', async (e)=>{
+      if (e.target.classList.contains('value')){
+        const plotId = e.target.dataset.id;
+        const res = await fetch('/api/plots/value',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({plotId})});
+        const data = await res.json();
+        alert('Value: ' + data.value);
+      }
+
+      if (e.target.classList.contains('assign')){
+        const plotId = e.target.dataset.id;
+        const sel = document.getElementById(`owner-select-${plotId}`);
+        if (!sel) return alert('Select owner first');
+        const ownerId = sel.value;
+        if (!ownerId) return alert('Select owner');
+        await fetch('/api/plots/assign',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({plotId, ownerId})});
+        alert('Assigned');
+        loadPlots();
+      }
+    });
+
+    loadPlots();
+    </script>
+  </body>
+</html>
